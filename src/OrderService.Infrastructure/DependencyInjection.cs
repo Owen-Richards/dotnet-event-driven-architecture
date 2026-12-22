@@ -56,7 +56,11 @@ public static class DependencyInjection
                 var username = rabbitConfig["Username"] ?? "guest";
                 var password = rabbitConfig["Password"] ?? "guest";
 
-                cfg.Host(host, "/", h =>
+                var port = ushort.TryParse(rabbitConfig["Port"], out var configuredPort)
+                    ? configuredPort
+                    : (ushort)5672;
+
+                cfg.Host(host, port, "/", h =>
                 {
                     h.Username(username);
                     h.Password(password);

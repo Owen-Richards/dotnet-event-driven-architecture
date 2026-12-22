@@ -69,7 +69,7 @@ public class CreateOrderCommandHandlerTests
             Times.Once);
 
         _eventPublisherMock.Verify(
-            e => e.PublishManyAsync(It.IsAny<IEnumerable<Domain.Common.IDomainEvent>>(), It.IsAny<CancellationToken>()),
+            e => e.PublishManyAsync(It.IsAny<IEnumerable<OrderService.Domain.Common.IDomainEvent>>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 

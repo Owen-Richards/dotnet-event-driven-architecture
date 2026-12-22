@@ -7,7 +7,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrderService.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
-using Testcontainers.Redis;
+using Testcontainers.Redis; using Xunit;
 
 namespace OrderService.IntegrationTests;
 
@@ -68,6 +68,9 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
                 options.InstanceName = "OrderServiceTest:";
             });
         });
+
+        builder.UseSetting("RabbitMQ:Host", _rabbitMqContainer.Hostname);
+        builder.UseSetting("RabbitMQ:Port", _rabbitMqContainer.GetMappedPublicPort(5672).ToString());
 
         builder.UseEnvironment("Testing");
     }

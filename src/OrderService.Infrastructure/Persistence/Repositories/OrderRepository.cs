@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OrderService.Domain.Entities;
 using OrderService.Domain.Interfaces;
+using OrderService.Domain.ValueObjects;
 
 namespace OrderService.Infrastructure.Persistence.Repositories;
 
@@ -36,9 +37,11 @@ public sealed class OrderRepository : IOrderRepository
         Guid customerId,
         CancellationToken cancellationToken = default)
     {
+        var id = CustomerId.Create(customerId);
+
         return await _context.Orders
             .Include(o => o.Items)
-            .Where(o => EF.Property<Guid>(o, "CustomerId") == customerId)
+            .Where(o => o.CustomerId == id)
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
     }

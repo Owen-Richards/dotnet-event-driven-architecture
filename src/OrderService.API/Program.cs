@@ -87,7 +87,7 @@ try
             name: "redis",
             tags: new[] { "cache", "ready" })
         .AddRabbitMQ(
-            new Uri($"amqp://{builder.Configuration["RabbitMQ:Username"]}:{builder.Configuration["RabbitMQ:Password"]}@{builder.Configuration["RabbitMQ:Host"]}/"),
+            new Uri($"amqp://{builder.Configuration["RabbitMQ:Username"]}:{builder.Configuration["RabbitMQ:Password"]}@{builder.Configuration["RabbitMQ:Host"]}:{builder.Configuration["RabbitMQ:Port"] ?? "5672"}/"),
             name: "rabbitmq",
             tags: new[] { "messaging", "ready" });
 

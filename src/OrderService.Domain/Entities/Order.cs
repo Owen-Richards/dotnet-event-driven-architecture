@@ -35,7 +35,13 @@ public sealed class Order : AggregateRoot<Guid>
         OrderNumber = GenerateOrderNumber();
         CustomerId = customerId;
         ShippingAddress = shippingAddress;
-        BillingAddress = billingAddress ?? shippingAddress;
+        // Copy rather than share: EF Core cannot track one owned instance under two navigations.
+        BillingAddress = billingAddress ?? Address.Create(
+            shippingAddress.Street,
+            shippingAddress.City,
+            shippingAddress.State,
+            shippingAddress.Country,
+            shippingAddress.ZipCode);
         Status = OrderStatus.Draft;
         Notes = notes;
         TotalAmount = Money.Zero();
@@ -111,7 +117,7 @@ public sealed class Order : AggregateRoot<Guid>
         if (Status != OrderStatus.Draft)
             throw new DomainException("Only draft orders can be submitted");
 
-        if (!_items.Any())
+        if (_items.Count == 0)
             throw new DomainException("Cannot submit an order with no items");
 
         Status = OrderStatus.Pending;
@@ -224,7 +230,7 @@ public sealed class Order : AggregateRoot<Guid>
 
     private static string GenerateOrderNumber()
     {
-        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+        var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss", System.Globalization.CultureInfo.InvariantCulture);
         var random = Random.Shared.Next(1000, 9999);
         return $"ORD-{timestamp}-{random}";
     }

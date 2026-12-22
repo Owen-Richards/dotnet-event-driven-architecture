@@ -1,6 +1,10 @@
 # Event-Driven Order Service
 
-A production-ready, event-driven microservice built with .NET 8, demonstrating Clean Architecture, Domain-Driven Design (DDD), and CQRS patterns.
+[![CI](https://github.com/Owen-Richards/dotnet-event-driven-architecture/actions/workflows/ci.yml/badge.svg)](https://github.com/Owen-Richards/dotnet-event-driven-architecture/actions/workflows/ci.yml)
+
+An event-driven order service in .NET 8 that shows Clean Architecture, Domain-Driven Design, and CQRS working together. Orders are stored in PostgreSQL, and domain events are published to RabbitMQ through MassTransit.
+
+This is a reference project. It has not run in production.
 
 ## Architecture Overview
 
@@ -105,7 +109,7 @@ graph TB
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/your-org/dotnet-event-driven-architecture.git
+   git clone https://github.com/Owen-Richards/dotnet-event-driven-architecture.git
    cd dotnet-event-driven-architecture
    ```
 
@@ -310,19 +314,23 @@ OpenTelemetry traces are exported to:
 
 ### Metrics
 
-Prometheus-compatible metrics available at `/metrics`:
-- HTTP request duration
-- Active connections
-- Custom business metrics
+OpenTelemetry request and HTTP client metrics are exported to the console and to an OTLP collector.
 
-## Testing Strategy
+## Limitations
 
-| Layer | Test Type | Coverage |
-|-------|-----------|----------|
-| Domain | Unit Tests | Entities, Value Objects, Domain Logic |
-| Application | Unit Tests | Command/Query Handlers, Validators |
-| API | Integration Tests | Controllers, Full Request Pipeline |
-| Infrastructure | Integration Tests | Repository, Messaging |
+- **No outbox.** Events are published after the database commit, so a crash between the two loses the event. A transactional outbox is the next thing to add.
+- **Cache invalidation by pattern is a stub.** `RemoveByPatternAsync` only logs, so cached customer lists expire by TTL.
+- **No authentication.** Every endpoint is open.
+
+## Testing
+
+| Layer | Type | What is covered |
+|-------|------|-----------------|
+| Domain | Unit | Order, Money, and Address rules |
+| Application | Unit | Create and get handlers, create validator |
+| API | Integration | Order endpoints against real PostgreSQL, Redis, and RabbitMQ (Testcontainers) |
+
+There are 60 unit tests and 8 integration tests, and both suites run in CI.
 
 ## Contributing
 
