@@ -61,10 +61,10 @@ We will implement an event-driven architecture using:
 
 ### Event Handling Patterns
 
-1. **Transactional Outbox**: Events published after successful database commit
-2. **Retry Policy**: Exponential backoff for failed message processing
+1. **Transactional Outbox**: Events are saved in the same database transaction as the order, then delivered to RabbitMQ in the background
+2. **Retry Policy**: Failed messages are retried after 1, 5, and 15 seconds
 3. **Dead Letter Queue**: Unprocessable messages moved for investigation
-4. **Idempotent Consumers**: Handlers designed for at-least-once delivery
+4. **Idempotent Consumers**: An inbox table records handled message IDs, so redelivered messages are skipped
 
 ## Consequences
 
@@ -79,6 +79,7 @@ We will implement an event-driven architecture using:
 
 - **Eventual Consistency**: Data may be temporarily inconsistent
 - **Complexity**: Distributed systems are harder to debug
+- **Delivery Delay and Load**: The outbox adds writes to every request and polls the database
 - **Message Ordering**: No guaranteed global ordering
 - **Infrastructure Dependency**: Requires message broker availability
 
@@ -97,6 +98,12 @@ services.AddMassTransit(x =>
 {
     x.AddConsumer<OrderCreatedConsumer>();
 
+    x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
+    {
+        o.UsePostgres();
+        o.UseBusOutbox();
+    });
+
     x.UsingRabbitMq((context, cfg) =>
     {
         cfg.Host("rabbitmq", "/", h =>
@@ -105,12 +112,12 @@ services.AddMassTransit(x =>
             h.Password("guest");
         });
 
-        cfg.ConfigureEndpoints(context);
-
         cfg.UseMessageRetry(r => r.Intervals(
             TimeSpan.FromSeconds(1),
             TimeSpan.FromSeconds(5),
             TimeSpan.FromSeconds(15)));
+
+        cfg.ConfigureEndpoints(context);
     });
 });
 ```
@@ -123,10 +130,11 @@ public async Task Handle(CreateOrderCommand request, CancellationToken ct)
     var order = Order.Create(...);
     order.Submit(); // Raises OrderCreatedEvent
 
-    await _unitOfWork.SaveChangesAsync(ct);
-
-    // Publish integration events after successful commit
+    // Adds the events to the outbox; nothing is sent yet
     await _eventPublisher.PublishManyAsync(order.DomainEvents, ct);
+
+    // Saves the order and its events in one transaction
+    await _unitOfWork.SaveChangesAsync(ct);
     order.ClearDomainEvents();
 }
 ```

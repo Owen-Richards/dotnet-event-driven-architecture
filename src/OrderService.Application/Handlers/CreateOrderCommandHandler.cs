@@ -76,10 +76,9 @@ public sealed class CreateOrderCommandHandler : IRequestHandler<CreateOrderComma
 
             // Persist
             await _unitOfWork.Orders.AddAsync(order, cancellationToken);
-            await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-            // Publish domain events
+            // Publish before saving: the outbox stores events in the same transaction as the order.
             await _eventPublisher.PublishManyAsync(order.DomainEvents, cancellationToken);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             order.ClearDomainEvents();
 
             // Invalidate cache
