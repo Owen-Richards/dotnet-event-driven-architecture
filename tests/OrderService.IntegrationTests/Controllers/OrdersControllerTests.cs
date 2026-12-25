@@ -10,8 +10,8 @@ namespace OrderService.IntegrationTests.Controllers;
 /// <summary>
 /// Integration tests for OrdersController.
 /// </summary>
-[Collection("Integration")]
-public class OrdersControllerTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
+[Collection(IntegrationTestGroup.Name)]
+public class OrdersControllerTests : IAsyncLifetime
 {
     private readonly CustomWebApplicationFactory _factory;
     private readonly HttpClient _client;
@@ -199,7 +199,7 @@ public class OrdersControllerTests : IClassFixture<CustomWebApplicationFactory>,
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    private static CreateOrderRequestDto CreateValidOrderRequest()
+    internal static CreateOrderRequestDto CreateValidOrderRequest()
     {
         return new CreateOrderRequestDto
         {

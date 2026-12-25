@@ -257,9 +257,9 @@ sequenceDiagram
 
     C->>API: POST /api/orders
     API->>H: CreateOrderCommand
-    H->>DB: Save Order
+    H->>DB: Save Order + OrderCreatedEvent (one transaction)
     H->>R: Invalidate Cache
-    H->>MQ: Publish OrderCreatedEvent
+    DB-->>MQ: Outbox delivers OrderCreatedEvent
     MQ->>Con: Consume Event
     Con->>Con: Process (email, inventory, etc.)
     H->>API: Return OrderDto
@@ -318,7 +318,6 @@ OpenTelemetry request and HTTP client metrics are exported to the console and to
 
 ## Limitations
 
-- **No outbox.** Events are published after the database commit, so a crash between the two loses the event. A transactional outbox is the next thing to add.
 - **Cache invalidation by pattern is a stub.** `RemoveByPatternAsync` only logs, so cached customer lists expire by TTL.
 - **No authentication.** Every endpoint is open.
 
@@ -328,9 +327,10 @@ OpenTelemetry request and HTTP client metrics are exported to the console and to
 |-------|------|-----------------|
 | Domain | Unit | Order, Money, and Address rules |
 | Application | Unit | Create and get handlers, create validator |
+| Messaging | Integration | Events survive a broker outage and are dropped if the order fails to save |
 | API | Integration | Order endpoints against real PostgreSQL, Redis, and RabbitMQ (Testcontainers) |
 
-There are 60 unit tests and 8 integration tests, and both suites run in CI.
+There are 60 unit tests and 10 integration tests, and both suites run in CI.
 
 ## Contributing
 

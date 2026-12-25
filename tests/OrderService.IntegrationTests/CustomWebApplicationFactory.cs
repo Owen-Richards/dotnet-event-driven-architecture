@@ -1,9 +1,7 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using OrderService.Infrastructure.Persistence;
 using Testcontainers.PostgreSql;
 using Testcontainers.RabbitMq;
@@ -49,30 +47,23 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.ConfigureTestServices(services =>
-        {
-            // Remove existing DbContext registration
-            services.RemoveAll<DbContextOptions<OrderDbContext>>();
-            services.RemoveAll<OrderDbContext>();
-
-            // Add test DbContext
-            services.AddDbContext<OrderDbContext>(options =>
-            {
-                options.UseNpgsql(_postgresContainer.GetConnectionString());
-            });
-
-            // Configure Redis
-            services.AddStackExchangeRedisCache(options =>
-            {
-                options.Configuration = _redisContainer.GetConnectionString();
-                options.InstanceName = "OrderServiceTest:";
-            });
-        });
-
+        builder.UseSetting("ConnectionStrings:DefaultConnection", _postgresContainer.GetConnectionString());
+        builder.UseSetting("ConnectionStrings:Redis", _redisContainer.GetConnectionString());
         builder.UseSetting("RabbitMQ:Host", _rabbitMqContainer.Hostname);
         builder.UseSetting("RabbitMQ:Port", _rabbitMqContainer.GetMappedPublicPort(5672).ToString());
 
         builder.UseEnvironment("Testing");
+    }
+
+    public Task StopBrokerAsync() => RunRabbitCommandAsync("stop_app");
+
+    public Task StartBrokerAsync() => RunRabbitCommandAsync("start_app");
+
+    private async Task RunRabbitCommandAsync(string command)
+    {
+        var result = await _rabbitMqContainer.ExecAsync(new[] { "rabbitmqctl", command });
+        if (result.ExitCode != 0)
+            throw new InvalidOperationException($"rabbitmqctl {command} failed: {result.Stderr}");
     }
 
     public async Task ResetDatabaseAsync()

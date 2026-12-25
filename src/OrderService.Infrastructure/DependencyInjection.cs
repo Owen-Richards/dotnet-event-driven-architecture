@@ -49,6 +49,18 @@ public static class DependencyInjection
             x.AddConsumer<OrderCreatedConsumer>();
             x.AddConsumer<OrderCompletedConsumer>();
 
+            // Published messages are saved with the DbContext, then delivered in the background.
+            x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
+            {
+                o.UsePostgres();
+                o.UseBusOutbox();
+                o.QueryDelay = TimeSpan.FromSeconds(1);
+            });
+
+            // The inbox records handled message IDs, so a redelivered message is not processed twice.
+            x.AddConfigureEndpointsCallback((context, _, cfg) =>
+                cfg.UseEntityFrameworkOutbox<OrderDbContext>(context));
+
             x.UsingRabbitMq((context, cfg) =>
             {
                 var rabbitConfig = configuration.GetSection("RabbitMQ");
@@ -66,13 +78,13 @@ public static class DependencyInjection
                     h.Password(password);
                 });
 
-                cfg.ConfigureEndpoints(context);
-
-                // Retry policy
+                // Must come before ConfigureEndpoints, or the endpoints are built without it.
                 cfg.UseMessageRetry(r => r.Intervals(
                     TimeSpan.FromSeconds(1),
                     TimeSpan.FromSeconds(5),
                     TimeSpan.FromSeconds(15)));
+
+                cfg.ConfigureEndpoints(context);
             });
         });
 
